@@ -60,9 +60,10 @@ void UButtonMenuWidget::RebuildButtons()
 	}
 }
 
-void UButtonMenuWidget::SetOwningStack(UCommonActivatableWidgetStack* InStack)
+void UButtonMenuWidget::SetOwningStack(UCommonActivatableWidgetStack* InStack, UCommonActivatableWidgetStack* InModalStack)
 {
 	OwningStack = InStack;
+	ModalStack = InModalStack;
 }
 
 UCommonActivatableWidget* UButtonMenuWidget::PushScreen(TSubclassOf<UCommonActivatableWidget> ScreenClass)
@@ -84,9 +85,40 @@ UCommonActivatableWidget* UButtonMenuWidget::PushScreen(TSubclassOf<UCommonActiv
 	UCommonActivatableWidget* Screen = Stack->AddWidget<UCommonActivatableWidget>(ScreenClass);
 	if (UButtonMenuWidget* ScreenMenu = Cast<UButtonMenuWidget>(Screen))
 	{
-		ScreenMenu->SetOwningStack(Stack);
+		ScreenMenu->SetOwningStack(Stack, ModalStack.Get());
 	}
 	return Screen;
+}
+
+UCommonActivatableWidget* UButtonMenuWidget::PushModal(TSubclassOf<UCommonActivatableWidget> DialogClass)
+{
+	if (!DialogClass)
+	{
+		UE_LOG(LogInfiniteHorror, Warning, TEXT("%s: Cannot open a dialog whose class is not set."), *GetName());
+		return nullptr;
+	}
+
+	UCommonActivatableWidgetStack* Stack = ModalStack.Get();
+	if (!Stack)
+	{
+		UE_LOG(LogInfiniteHorror, Warning, TEXT("%s: Cannot open %s because this menu has no modal stack (pass one to SetOwningStack)."),
+			*GetName(), *DialogClass->GetName());
+		return nullptr;
+	}
+
+	return Stack->AddWidget<UCommonActivatableWidget>(DialogClass);
+}
+
+UMenuButton* UButtonMenuWidget::FindEntryButton(FName Callback) const
+{
+	// RebuildButtons skips entries whose button failed to create, so match by index only when the counts agree.
+	if (GeneratedButtons.Num() != Entries.Num())
+	{
+		return nullptr;
+	}
+
+	const int32 EntryIndex = Entries.IndexOfByPredicate([Callback](const FMenuEntry& Entry) { return Entry.Callback == Callback; });
+	return GeneratedButtons.IsValidIndex(EntryIndex) ? GeneratedButtons[EntryIndex].Get() : nullptr;
 }
 
 UWidget* UButtonMenuWidget::NativeGetDesiredFocusTarget() const

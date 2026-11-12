@@ -6,6 +6,8 @@
 #include "UI/ButtonMenuWidget.h"
 #include "PauseMenuWidget.generated.h"
 
+class UConfirmationDialogWidget;
+
 /**
  * @brief In-game pause menu overlay. Pausing the game is owned by AMainCharacterController.
  */
@@ -35,8 +37,34 @@ public:
 	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "Pause Menu")
 	void OpenSettings();
 
+	/**
+	 * @brief Asks for confirmation with QuitConfirmationClass, then travels to FrontEndMap.
+	 * Cancelling returns focus to the pause menu.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Pause Menu")
+	void QuitToMainMenu();
+
+protected:
+	virtual void NativeOnDeactivated() override;
+	virtual UWidget* NativeGetDesiredFocusTarget() const override;
+
 private:
+	void HandleQuitConfirmation(bool bConfirmed);
+
 	/** Screen opened by Settings. */
 	UPROPERTY(EditDefaultsOnly, Category = "Pause Menu")
 	TSubclassOf<UCommonActivatableWidget> SettingsScreenClass;
+
+	/** Dialog shown by Quit to Main Menu. */
+	UPROPERTY(EditDefaultsOnly, Category = "Pause Menu")
+	TSubclassOf<UConfirmationDialogWidget> QuitConfirmationClass;
+
+	/** Map opened when quitting to the main menu. */
+	UPROPERTY(EditDefaultsOnly, Category = "Pause Menu")
+	TSoftObjectPtr<UWorld> FrontEndMap;
+
+	/** Widget to focus instead of the first button, e.g. the Quit button after its dialog is cancelled. */
+	TWeakObjectPtr<UWidget> FocusOverride;
+
+	bool bQuitRequested = false;
 };

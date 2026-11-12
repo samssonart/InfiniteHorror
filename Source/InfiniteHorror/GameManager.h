@@ -23,6 +23,16 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Travel")
 	bool OpenMapWithLoadingScreen(const TSoftObjectPtr<UWorld>& Map);
 
+	/**
+	 * @brief Whether the front end has already played its splash screens this session.
+	 */
+	bool HaveSplashScreensPlayed() const { return bSplashScreensPlayed; }
+
+	/**
+	 * @brief Records that the splash screens have played, so later visits to the front end skip them.
+	 */
+	void MarkSplashScreensPlayed() { bSplashScreensPlayed = true; }
+
 protected:
 	/**
 	 * @brief Loads and applies the user's settings once at startup. Must not happen during a map
@@ -30,5 +40,8 @@ protected:
 	 * player's loading screen is drawing on its own thread.
 	 */
 	virtual void OnStart() override;
+
+private:
+	bool bSplashScreensPlayed = false;
 };
 

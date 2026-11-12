@@ -41,8 +41,9 @@ public:
 	 * @brief Sets the stack this menu was pushed onto, so it can open further screens on top of itself.
 	 * Called by whoever pushes the menu.
 	 * @param InStack The stack holding this menu.
+	 * @param InModalStack Optional stack drawn above InStack, used by PushModal for dialogs.
 	 */
-	void SetOwningStack(UCommonActivatableWidgetStack* InStack);
+	void SetOwningStack(UCommonActivatableWidgetStack* InStack, UCommonActivatableWidgetStack* InModalStack = nullptr);
 
 protected:
 	/**
@@ -52,6 +53,20 @@ protected:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Menu")
 	UCommonActivatableWidget* PushScreen(TSubclassOf<UCommonActivatableWidget> ScreenClass);
+
+	/**
+	 * @brief Pushes a dialog onto the modal stack, so it draws over this menu while the menu stays visible.
+	 * @param DialogClass The dialog to open.
+	 * @return The opened dialog, or null if the class is unset or the menu has no modal stack.
+	 */
+	UCommonActivatableWidget* PushModal(TSubclassOf<UCommonActivatableWidget> DialogClass);
+
+	/**
+	 * @brief Finds the button generated for the entry with the given callback.
+	 * @param Callback The entry's callback function name.
+	 * @return The button, or null if no entry uses that callback.
+	 */
+	UMenuButton* FindEntryButton(FName Callback) const;
 
 	virtual void NativePreConstruct() override;
 	virtual UWidget* NativeGetDesiredFocusTarget() const override;
@@ -94,4 +109,5 @@ private:
 	TArray<TObjectPtr<UMenuButton>> GeneratedButtons;
 
 	TWeakObjectPtr<UCommonActivatableWidgetStack> OwningStack;
+	TWeakObjectPtr<UCommonActivatableWidgetStack> ModalStack;
 };

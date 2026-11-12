@@ -58,6 +58,13 @@ void AMainCharacterController::TogglePauseMenu()
 {
 	if (IsPauseMenuOpen())
 	{
+		// A dialog over the menu is dismissed first, the same as cancelling it.
+		if (UCommonActivatableWidget* Dialog = PauseMenuHost->GetModalStack()->GetActiveWidget())
+		{
+			Dialog->DeactivateWidget();
+			return;
+		}
+
 		// With a screen such as Settings open on top of the pause menu, the pause key steps back
 		// to the pause menu instead of resuming straight away.
 		UCommonActivatableWidget* TopScreen = PauseMenuHost->GetStack()->GetActiveWidget();
@@ -122,7 +129,7 @@ void AMainCharacterController::OpenPauseMenu()
 		HandlePauseStackChanged(nullptr);
 		return;
 	}
-	PauseMenuWidget->SetOwningStack(PauseMenuHost->GetStack());
+	PauseMenuWidget->SetOwningStack(PauseMenuHost->GetStack(), PauseMenuHost->GetModalStack());
 	OnPauseMenuStateChanged.Broadcast(true);
 }
 
@@ -130,6 +137,8 @@ void AMainCharacterController::ClosePauseMenu()
 {
 	if (IsPauseMenuOpen())
 	{
+		// Dialogs first, so a cancelled dialog's focus handling runs while its menu is still active.
+		PauseMenuHost->GetModalStack()->ClearWidgets();
 		// Closes the pause menu and any screen opened on top of it; the stack then reports that it is empty.
 		PauseMenuHost->GetStack()->ClearWidgets();
 	}

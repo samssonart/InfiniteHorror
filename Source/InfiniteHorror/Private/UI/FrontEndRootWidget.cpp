@@ -4,6 +4,7 @@
 #include "UI/FrontEndRootWidget.h"
 #include "CommonActivatableWidget.h"
 #include "UI/ButtonMenuWidget.h"
+#include "InfiniteHorror/GameManager.h"
 #include "InfiniteHorrorLog.h"
 #include "Widgets/CommonActivatableWidgetContainer.h"
 
@@ -17,12 +18,23 @@ void UFrontEndRootWidget::NativeConstruct()
 	}
 	bFlowStarted = true;
 
+	// The game instance outlives map travel, so returning to the front end from a run skips the splashes.
+	UGameManager* GameManager = GetGameInstance<UGameManager>();
+	const bool bPlaySplashes = !GameManager || !GameManager->HaveSplashScreensPlayed();
+	if (GameManager)
+	{
+		GameManager->MarkSplashScreensPlayed();
+	}
+
 	SplashQueue->OnDisplayedWidgetChanged().AddUObject(this, &UFrontEndRootWidget::HandleSplashDisplayChanged);
 
 	bool bAnySplashQueued = false;
-	for (const TSubclassOf<UCommonActivatableWidget>& SplashClass : SplashScreens)
+	if (bPlaySplashes)
 	{
-		bAnySplashQueued |= SplashQueue->AddWidget<UCommonActivatableWidget>(SplashClass) != nullptr;
+		for (const TSubclassOf<UCommonActivatableWidget>& SplashClass : SplashScreens)
+		{
+			bAnySplashQueued |= SplashQueue->AddWidget<UCommonActivatableWidget>(SplashClass) != nullptr;
+		}
 	}
 
 	if (!bAnySplashQueued)
