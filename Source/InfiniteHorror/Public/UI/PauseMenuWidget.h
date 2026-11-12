@@ -30,8 +30,13 @@ public:
 	void ResumeGame();
 
 	/**
-	 * @brief Called when the Settings option is chosen. Override in Blueprint until the settings screen exists.
+	 * @brief Opens SettingsScreenClass on top of the pause menu. The game stays paused; closing it returns here.
 	 */
 	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "Pause Menu")
 	void OpenSettings();
+
+private:
+	/** Screen opened by Settings. */
+	UPROPERTY(EditDefaultsOnly, Category = "Pause Menu")
+	TSubclassOf<UCommonActivatableWidget> SettingsScreenClass;
 };

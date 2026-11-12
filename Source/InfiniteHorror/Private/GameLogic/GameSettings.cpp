@@ -3,14 +3,25 @@
 
 #include "GameLogic/GameSettings.h"
 #include "InfiniteHorrorLog.h"
+#include "Engine/Engine.h"
 
 UGameSettings::UGameSettings(const FObjectInitializer& ObjectInitializer)
 {
 	SetToDefaults();
 }
 
+UGameSettings* UGameSettings::Get()
+{
+	return GEngine ? Cast<UGameSettings>(GEngine->GetGameUserSettings()) : nullptr;
+}
+
 void UGameSettings::SetGameDifficulty(EDifficulty NewValue)
 {
+	if (NewValue == EDifficulty::None)
+	{
+		UE_LOG(LogInfiniteHorror, Warning, TEXT("Ignoring attempt to set the difficulty to None."));
+		return;
+	}
 	GameDifficulty = NewValue;
 }
 

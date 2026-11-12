@@ -3,6 +3,7 @@
 
 #include "UI/FrontEndRootWidget.h"
 #include "CommonActivatableWidget.h"
+#include "UI/ButtonMenuWidget.h"
 #include "InfiniteHorrorLog.h"
 #include "Widgets/CommonActivatableWidgetContainer.h"
 
@@ -48,8 +49,16 @@ void UFrontEndRootWidget::ShowMainMenu()
 	bMainMenuShown = true;
 
 	UE_LOG(LogInfiniteHorror, Log, TEXT("%s: Showing the main menu."), *GetName());
-	if (!MainMenuClass || !MenuStack->AddWidget<UCommonActivatableWidget>(MainMenuClass))
+	UCommonActivatableWidget* MainMenu = MainMenuClass ? MenuStack->AddWidget<UCommonActivatableWidget>(MainMenuClass) : nullptr;
+	if (!MainMenu)
 	{
 		UE_LOG(LogInfiniteHorror, Error, TEXT("%s: MainMenuClass is not set or could not be created."), *GetName());
+		return;
+	}
+
+	// Lets the main menu open screens such as Settings on top of itself.
+	if (UButtonMenuWidget* MainMenuWidget = Cast<UButtonMenuWidget>(MainMenu))
+	{
+		MainMenuWidget->SetOwningStack(MenuStack);
 	}
 }

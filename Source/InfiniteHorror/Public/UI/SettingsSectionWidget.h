@@ -1,0 +1,51 @@
+// Copyright (c) 2024 - 2026 Samssonart. All rights reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "CommonUserWidget.h"
+#include "SettingsSectionWidget.generated.h"
+
+class UGameSettings;
+
+/**
+ * @brief One page of the settings screen (Gameplay, Input, Graphics...). Place instances inside the
+ * settings screen's SectionSwitcher; a tab button is generated for each one from SectionTitle.
+ */
+UCLASS(Abstract, Blueprintable)
+class INFINITEHORROR_API USettingsSectionWidget : public UCommonUserWidget
+{
+	GENERATED_BODY()
+
+public:
+	/**
+	 * @brief Label of this section's tab.
+	 */
+	const FText& GetSectionTitle() const { return SectionTitle; }
+
+	/**
+	 * @brief Updates every control from the current settings. Called each time the settings screen opens.
+	 */
+	virtual void RefreshFromSettings();
+
+	/**
+	 * @brief Widget that receives focus when the section is shown, for keyboard and gamepad navigation.
+	 */
+	virtual UWidget* GetDesiredFocusTarget() const;
+
+protected:
+	/**
+	 * @brief The game's settings object, or null if GameUserSettingsClassName is misconfigured.
+	 */
+	static UGameSettings* GetGameSettings();
+
+	/**
+	 * @brief Blueprint hook that runs after RefreshFromSettings.
+	 */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Settings", meta = (DisplayName = "On Refresh From Settings"))
+	void BP_OnRefreshFromSettings();
+
+	/** Label of this section's tab. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Settings")
+	FText SectionTitle;
+};

@@ -3,6 +3,8 @@
 
 #include "Player/MainCharacterController.h"
 #include "UI/PauseMenuWidget.h"
+#include "UI/MenuStackHostWidget.h"
+#include "Widgets/CommonActivatableWidgetContainer.h"
 #include "InfiniteHorrorLog.h"
 #include "EnhancedInputComponent.h"
 #include "InputAction.h"
@@ -56,7 +58,17 @@ void AMainCharacterController::TogglePauseMenu()
 {
 	if (IsPauseMenuOpen())
 	{
-		ClosePauseMenu();
+		// With a screen such as Settings open on top of the pause menu, the pause key steps back
+		// to the pause menu instead of resuming straight away.
+		UCommonActivatableWidget* TopScreen = PauseMenuHost->GetStack()->GetActiveWidget();
+		if (TopScreen && TopScreen != PauseMenuWidget)
+		{
+			TopScreen->DeactivateWidget();
+		}
+		else
+		{
+			ClosePauseMenu();
+		}
 	}
 	else if (GetPawn())
 	{
@@ -68,7 +80,7 @@ void AMainCharacterController::TogglePauseMenu()
 
 bool AMainCharacterController::IsPauseMenuOpen() const
 {
-	return PauseMenuWidget && PauseMenuWidget->IsActivated();
+	return bPauseMenuOpen;
 }
 
 void AMainCharacterController::OpenPauseMenu()
@@ -78,30 +90,39 @@ void AMainCharacterController::OpenPauseMenu()
 		return;
 	}
 
-	if (!PauseMenuWidget)
+	if (!PauseMenuClass)
 	{
-		if (!PauseMenuClass)
-		{
-			UE_LOG(LogInfiniteHorror, Warning, TEXT("%s: PauseMenuClass is not set; cannot open the pause menu."), *GetName());
-			return;
-		}
-
-		PauseMenuWidget = CreateWidget<UPauseMenuWidget>(this, PauseMenuClass);
-		if (!PauseMenuWidget)
-		{
-			return;
-		}
-		PauseMenuWidget->OnDeactivated().AddUObject(this, &AMainCharacterController::HandlePauseMenuDeactivated);
+		UE_LOG(LogInfiniteHorror, Warning, TEXT("%s: PauseMenuClass is not set; cannot open the pause menu."), *GetName());
+		return;
 	}
 
-	if (!PauseMenuWidget->IsInViewport())
+	if (!PauseMenuHost)
 	{
-		PauseMenuWidget->AddToViewport(PauseMenuZOrder);
+		PauseMenuHost = CreateWidget<UMenuStackHostWidget>(this, UMenuStackHostWidget::StaticClass());
+		if (!PauseMenuHost || !PauseMenuHost->GetStack())
+		{
+			return;
+		}
+		PauseMenuHost->GetStack()->OnDisplayedWidgetChanged().AddUObject(this, &AMainCharacterController::HandlePauseStackChanged);
+	}
+
+	// In the viewport first, so the stack has built its switcher when the menu is pushed.
+	if (!PauseMenuHost->IsInViewport())
+	{
+		PauseMenuHost->AddToViewport(PauseMenuZOrder);
 	}
 
 	SetPause(true);
-	// Activation hands focus and the menu's input config to CommonUI.
-	PauseMenuWidget->ActivateWidget();
+	bPauseMenuOpen = true;
+
+	// Pushing activates the menu, which hands focus and its input config to CommonUI.
+	PauseMenuWidget = PauseMenuHost->GetStack()->AddWidget<UPauseMenuWidget>(PauseMenuClass);
+	if (!PauseMenuWidget)
+	{
+		HandlePauseStackChanged(nullptr);
+		return;
+	}
+	PauseMenuWidget->SetOwningStack(PauseMenuHost->GetStack());
 	OnPauseMenuStateChanged.Broadcast(true);
 }
 
@@ -109,13 +130,23 @@ void AMainCharacterController::ClosePauseMenu()
 {
 	if (IsPauseMenuOpen())
 	{
-		PauseMenuWidget->DeactivateWidget();
+		// Closes the pause menu and any screen opened on top of it; the stack then reports that it is empty.
+		PauseMenuHost->GetStack()->ClearWidgets();
 	}
 }
 
-void AMainCharacterController::HandlePauseMenuDeactivated()
+void AMainCharacterController::HandlePauseStackChanged(UCommonActivatableWidget* DisplayedWidget)
 {
-	PauseMenuWidget->RemoveFromParent();
+	// Moving between the pause menu and screens opened from it keeps the game paused. Only an
+	// empty stack (Resume, the pause key, or ClosePauseMenu) ends the pause.
+	if (DisplayedWidget || !bPauseMenuOpen)
+	{
+		return;
+	}
+
+	bPauseMenuOpen = false;
+	PauseMenuWidget = nullptr;
+	PauseMenuHost->RemoveFromParent();
 	SetPause(false);
 	ApplyGameInputConfig();
 

@@ -29,7 +29,7 @@ public:
 	void StartGame();
 
 	/**
-	 * @brief Called when the Settings option is chosen. Override in Blueprint until the settings screen exists.
+	 * @brief Opens SettingsScreenClass on top of the main menu. Closing it returns here.
 	 */
 	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "Main Menu")
 	void OpenSettings();
@@ -50,6 +50,10 @@ private:
 	/** Map opened by Start Game. A soft reference so the front end doesn't load gameplay content. */
 	UPROPERTY(EditDefaultsOnly, Category = "Main Menu")
 	TSoftObjectPtr<UWorld> GameplayMap;
+
+	/** Screen opened by Settings. */
+	UPROPERTY(EditDefaultsOnly, Category = "Main Menu")
+	TSubclassOf<UCommonActivatableWidget> SettingsScreenClass;
 
 	bool bStartRequested = false;
 };

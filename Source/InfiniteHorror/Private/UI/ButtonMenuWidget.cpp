@@ -5,6 +5,7 @@
 #include "UI/MenuButton.h"
 #include "Components/PanelWidget.h"
 #include "Components/VerticalBoxSlot.h"
+#include "Widgets/CommonActivatableWidgetContainer.h"
 #include "InfiniteHorrorLog.h"
 
 void UButtonMenuWidget::NativePreConstruct()
@@ -57,6 +58,35 @@ void UButtonMenuWidget::RebuildButtons()
 		}
 		GeneratedButtons.Add(Button);
 	}
+}
+
+void UButtonMenuWidget::SetOwningStack(UCommonActivatableWidgetStack* InStack)
+{
+	OwningStack = InStack;
+}
+
+UCommonActivatableWidget* UButtonMenuWidget::PushScreen(TSubclassOf<UCommonActivatableWidget> ScreenClass)
+{
+	if (!ScreenClass)
+	{
+		UE_LOG(LogInfiniteHorror, Warning, TEXT("%s: Cannot open a screen whose class is not set."), *GetName());
+		return nullptr;
+	}
+
+	UCommonActivatableWidgetStack* Stack = OwningStack.Get();
+	if (!Stack)
+	{
+		UE_LOG(LogInfiniteHorror, Warning, TEXT("%s: Cannot open %s because this menu was not pushed onto a stack (SetOwningStack was not called)."),
+			*GetName(), *ScreenClass->GetName());
+		return nullptr;
+	}
+
+	UCommonActivatableWidget* Screen = Stack->AddWidget<UCommonActivatableWidget>(ScreenClass);
+	if (UButtonMenuWidget* ScreenMenu = Cast<UButtonMenuWidget>(Screen))
+	{
+		ScreenMenu->SetOwningStack(Stack);
+	}
+	return Screen;
 }
 
 UWidget* UButtonMenuWidget::NativeGetDesiredFocusTarget() const

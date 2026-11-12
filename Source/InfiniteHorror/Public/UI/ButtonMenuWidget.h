@@ -6,6 +6,7 @@
 #include "CommonActivatableWidget.h"
 #include "ButtonMenuWidget.generated.h"
 
+class UCommonActivatableWidgetStack;
 class UMenuButton;
 class UPanelWidget;
 
@@ -35,7 +36,23 @@ class INFINITEHORROR_API UButtonMenuWidget : public UCommonActivatableWidget
 {
 	GENERATED_BODY()
 
+public:
+	/**
+	 * @brief Sets the stack this menu was pushed onto, so it can open further screens on top of itself.
+	 * Called by whoever pushes the menu.
+	 * @param InStack The stack holding this menu.
+	 */
+	void SetOwningStack(UCommonActivatableWidgetStack* InStack);
+
 protected:
+	/**
+	 * @brief Pushes a screen on top of this menu. Closing that screen returns to this menu.
+	 * @param ScreenClass The screen to open.
+	 * @return The opened screen, or null if the class is unset or the menu has no owning stack.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Menu")
+	UCommonActivatableWidget* PushScreen(TSubclassOf<UCommonActivatableWidget> ScreenClass);
+
 	virtual void NativePreConstruct() override;
 	virtual UWidget* NativeGetDesiredFocusTarget() const override;
 
@@ -75,4 +92,6 @@ private:
 	/* Buttons created by RebuildButtons; the first receives focus when the menu opens. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UMenuButton>> GeneratedButtons;
+
+	TWeakObjectPtr<UCommonActivatableWidgetStack> OwningStack;
 };

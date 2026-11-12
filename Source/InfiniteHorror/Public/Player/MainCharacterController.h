@@ -6,7 +6,9 @@
 #include "GameFramework/PlayerController.h"
 #include "MainCharacterController.generated.h"
 
+class UCommonActivatableWidget;
 class UInputAction;
+class UMenuStackHostWidget;
 class UPauseMenuWidget;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPauseMenuStateChanged, bool, bIsOpen);
@@ -65,8 +67,8 @@ private:
 	/* CommonUI keeps the last applied config when no activatable widget remains, so this is explicit. */
 	void ApplyGameInputConfig();
 
-	/* Runs however the menu was closed (Resume button, back action, or the pause key). */
-	void HandlePauseMenuDeactivated();
+	/* Ends the pause once the stack is empty, however that happened (Resume button, back action, or the pause key). */
+	void HandlePauseStackChanged(UCommonActivatableWidget* DisplayedWidget);
 
 	/** Toggles the pause menu. Must have bTriggerWhenPaused enabled so it can also close the menu. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input", meta = (AllowPrivateAccess = "true"))
@@ -78,7 +80,13 @@ private:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI", meta = (AllowPrivateAccess = "true"))
 	int32 PauseMenuZOrder = 100;
 
-	/* Created on first open and reused afterwards. */
+	/* Holds the pause menu and screens opened from it, such as Settings. Created on first open and reused. */
+	UPROPERTY(Transient)
+	TObjectPtr<UMenuStackHostWidget> PauseMenuHost = nullptr;
+
+	/* The pause menu instance currently in the stack, if any. */
 	UPROPERTY(Transient)
 	TObjectPtr<UPauseMenuWidget> PauseMenuWidget = nullptr;
+
+	bool bPauseMenuOpen = false;
 };

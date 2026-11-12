@@ -21,7 +21,14 @@ public:
 	 *@brief Constructor
 	 */
 	UGameSettings(const FObjectInitializer& ObjectInitializer);
-	
+
+	/**
+	 * @brief The game's settings object. Available from startup, independent of any world or game mode.
+	 * @return Null if GameUserSettingsClassName in DefaultEngine.ini is not this class.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Settings", meta = (DisplayName = "Get Game Settings"))
+	static UGameSettings* Get();
+
 	/*
 	* @brief Sets the game difficulty
 	* @param NewValue The new difficulty value, as an enum

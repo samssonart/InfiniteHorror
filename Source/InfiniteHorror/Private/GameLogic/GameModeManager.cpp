@@ -33,19 +33,13 @@ void AGameModeManager::BeginPlay()
 		PatchManager->OnInitialPatchesLoaded.AddUniqueDynamic(this, &AGameModeManager::OnInitialPatchesLoaded);
 	}
 
-	if (GEngine)
-	{
-		GameSettings = Cast<UGameSettings>(GEngine->GetGameUserSettings());
-	}
-
+	GameSettings = UGameSettings::Get();
 	if (GameSettings)
 	{
-		// Set the game difficulty to a random value. This is just for testing purposes
-		// TODO: Remove this code and set the difficulty based on user input
-		EDifficulty RandomDifficulty = StaticCast<EDifficulty>(FMath::RandRange(1, 3));
-		FString InfoMessage = FString::Printf(TEXT("Difficulty set to %d"), StaticCast<int>(RandomDifficulty));
-		GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Green, InfoMessage);
-		GameSettings->SetGameDifficulty(RandomDifficulty);
+		// The difficulty comes from the player's saved settings (Settings > Gameplay); it is
+		// applied to the player character when it is possessed.
+		UE_LOG(LogInfiniteHorror, Log, TEXT("%s: Starting run on %s difficulty."), *GetName(),
+			*StaticEnum<EDifficulty>()->GetDisplayNameTextByValue(static_cast<int64>(GameSettings->GetCurrentDifficulty())).ToString());
 	}
 	else
 	{

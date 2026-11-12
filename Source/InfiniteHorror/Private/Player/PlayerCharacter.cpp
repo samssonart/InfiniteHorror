@@ -89,12 +89,13 @@ void APlayerCharacter::SetDifficultyAttributes() const
 		const FGameplayEffectSpecHandle SpecHandle =
 			AbilitySystemComponent->MakeOutgoingSpec(DifficultyEffect, 1.0f, EffectContext);
 
-		const TObjectPtr<AGameModeManager> GameModeManager =
-			Cast<AGameModeManager>(UGameplayStatics::GetGameMode(GetWorld()));
+		// Read the settings directly rather than through the game mode: when no terrain has to stream,
+		// the pawn is possessed before AGameModeManager::BeginPlay has cached its settings pointer.
+		const UGameSettings* GameSettings = UGameSettings::Get();
 
-		if (SpecHandle.IsValid() && GameModeManager && GameModeManager->GameSettings)
+		if (SpecHandle.IsValid() && GameSettings)
 		{
-			int GameDifficultyNumeric = StaticCast<int>(GameModeManager->GameSettings->GetCurrentDifficulty());
+			int GameDifficultyNumeric = StaticCast<int>(GameSettings->GetCurrentDifficulty());
 			float MentalHealthCurrent = MentalHealthMax.GetValueAtLevel(GameDifficultyNumeric);
 			float EnduranceCurrent = Endurance.GetValueAtLevel(GameDifficultyNumeric);
 			float StaminaCurrent = MoveSpeed.GetValueAtLevel(GameDifficultyNumeric);

@@ -1,0 +1,77 @@
+// Copyright (c) 2024 - 2026 Samssonart. All rights reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "CommonActivatableWidget.h"
+#include "SettingsScreenWidget.generated.h"
+
+class UCommonButtonBase;
+class UCommonButtonGroupBase;
+class UMenuButton;
+class UPanelWidget;
+class UWidgetSwitcher;
+class USettingsSectionWidget;
+
+/**
+ * @brief Settings screen, opened from both the main menu and the pause menu. Every
+ * USettingsSectionWidget placed in SectionSwitcher becomes a tab. Changes are saved when the
+ * screen closes, which returns to whichever menu opened it.
+ */
+UCLASS(Abstract, Blueprintable)
+class INFINITEHORROR_API USettingsScreenWidget : public UCommonActivatableWidget
+{
+	GENERATED_BODY()
+
+public:
+	USettingsScreenWidget(const FObjectInitializer& ObjectInitializer);
+
+	/**
+	 * @brief Saves the settings and returns to the previous menu.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Settings")
+	void CloseSettings();
+
+	/**
+	 * @brief Unset on purpose: keeps the input config of the menu that opened the screen. That is
+	 * menu-only input from the main menu, and UI + game input from the pause menu, so the pause key
+	 * can still go back.
+	 */
+	virtual TOptional<FUIInputConfig> GetDesiredInputConfig() const override;
+
+protected:
+	virtual void NativeOnInitialized() override;
+	virtual void NativeOnActivated() override;
+	virtual void NativeOnDeactivated() override;
+	virtual UWidget* NativeGetDesiredFocusTarget() const override;
+
+private:
+	void BuildTabs();
+	void ShowSection(int32 SectionIndex);
+	void HandleTabSelected(UCommonButtonBase* Button, int32 ButtonIndex);
+
+	/** Widget class created for each section tab. */
+	UPROPERTY(EditDefaultsOnly, Category = "Settings")
+	TSubclassOf<UMenuButton> TabButtonClass;
+
+	/* Holds the section pages; bound by name from the UMG designer. */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UWidgetSwitcher> SectionSwitcher;
+
+	/* Panel the generated tab buttons are added to; bound by name from the UMG designer. */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UPanelWidget> TabContainer;
+
+	/* Optional explicit back button, for mouse users. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UMenuButton> BackButton;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USettingsSectionWidget>> Sections;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UMenuButton>> TabButtons;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UCommonButtonGroupBase> TabGroup;
+};

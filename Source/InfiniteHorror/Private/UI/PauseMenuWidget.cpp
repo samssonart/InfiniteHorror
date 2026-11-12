@@ -28,6 +28,5 @@ void UPauseMenuWidget::ResumeGame()
 
 void UPauseMenuWidget::OpenSettings_Implementation()
 {
-	// TODO: Push the settings screen once it exists.
-	UE_LOG(LogInfiniteHorror, Log, TEXT("%s: Settings requested; settings screen not implemented yet."), *GetName());
+	PushScreen(SettingsScreenClass);
 }

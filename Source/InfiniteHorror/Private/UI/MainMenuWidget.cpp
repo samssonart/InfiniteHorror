@@ -46,8 +46,10 @@ void UMainMenuWidget::StartGame()
 
 void UMainMenuWidget::OpenSettings_Implementation()
 {
-	// TODO: Push the settings screen once it exists.
-	UE_LOG(LogInfiniteHorror, Log, TEXT("%s: Settings requested; settings screen not implemented yet."), *GetName());
+	if (!bStartRequested)
+	{
+		PushScreen(SettingsScreenClass);
+	}
 }
 
 void UMainMenuWidget::OpenGallery_Implementation()
