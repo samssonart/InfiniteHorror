@@ -76,12 +76,14 @@ void APatchStreamingManager::BeginPlay()
 		Brush->SetMobility(EComponentMobility::Movable);
 	}
 
+	InitialLoadStartTime = GetWorld()->GetTimeSeconds();
 	UpdatePatches();
 	GetWorldTimerManager().SetTimer(PollTimerHandle, this, &APatchStreamingManager::UpdatePatches, PollInterval, true);
 
 	if (InitialLoadTimeout > 0.0f)
 	{
-		GetWorldTimerManager().SetTimer(InitialLoadTimeoutHandle, this, &APatchStreamingManager::HandleInitialLoadTimeout, InitialLoadTimeout, false);
+		// Looping: keeps reporting stalled cells until the ring is complete.
+		GetWorldTimerManager().SetTimer(InitialLoadTimeoutHandle, this, &APatchStreamingManager::HandleInitialLoadTimeout, InitialLoadTimeout, true);
 	}
 }
 
@@ -460,16 +462,18 @@ void APatchStreamingManager::HandleInitialLoadTimeout()
 				{
 					UE_LOG(LogPatchStreaming, Warning,
 						TEXT("%s: Patch at cell (%d, %d) not visible after %.1fs (level loaded: %s)."),
-						*GetName(), Cell.X, Cell.Y, InitialLoadTimeout,
+						*GetName(), Cell.X, Cell.Y, GetWorld()->GetTimeSeconds() - InitialLoadStartTime,
 						(Streaming && *Streaming && (*Streaming)->IsLevelLoaded()) ? TEXT("yes") : TEXT("no"));
 				}
 			}
 		}
 	}
 
-	UE_LOG(LogPatchStreaming, Warning, TEXT("%s: Initial patch ring incomplete; releasing waiting players anyway."), *GetName());
-	bInitialPatchesLoaded = true;
-	OnInitialPatchesLoaded.Broadcast();
+	// Never release players into an incomplete ring: a slow load (e.g. under memory pressure or
+	// while the editor is building derived data) would drop them into missing terrain. Cells that
+	// truly cannot load are already in FailedCells and skipped by CheckInitialPatchesLoaded.
+	UE_LOG(LogPatchStreaming, Warning, TEXT("%s: Initial patch ring still incomplete; continuing to wait."), *GetName());
+	CheckInitialPatchesLoaded();
 }
 
 void APatchStreamingManager::UpdateNavBounds(const FIntPoint& PlayerCell)

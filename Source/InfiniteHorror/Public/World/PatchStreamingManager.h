@@ -212,9 +212,9 @@ protected:
 	float PollInterval = 0.25f;
 
 	/**
-	 * @brief Seconds to wait for the initial ring before broadcasting OnInitialPatchesLoaded anyway.
-	 * Prevents waiting players from never spawning when a patch fails to load or become visible.
-	 * Set to 0 to wait indefinitely.
+	 * @brief Interval in seconds at which ring cells that are still not visible get logged while
+	 * the initial ring loads. Does not release waiting players early, because that would spawn them
+	 * over missing terrain. Cells that fail to load are skipped. Set to 0 to disable the warnings.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Patch Streaming|Budget", meta = (ClampMin = "0.0"))
 	float InitialLoadTimeout = 30.0f;
@@ -268,5 +268,6 @@ private:
 	TOptional<FVector> InitialLoadLocation;
 	TOptional<FIntPoint> OriginCell;
 	FVector2D ExitDirection = FVector2D::ZeroVector;
+	double InitialLoadStartTime = 0.0;
 	bool bInitialPatchesLoaded = false;
 };

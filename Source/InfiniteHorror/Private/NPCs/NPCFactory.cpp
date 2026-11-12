@@ -88,6 +88,14 @@ void ANPCFactory::SpawnNPC(int NPCIndex)
 		{
 			TerrainHeight = HitResult.Location.Z;
 		}
+		else
+		{
+			// No ground under this spot (terrain not streamed in there yet). Spawning at Z = 0
+			// would drop the NPC into the void, so retry shortly at a new random spot.
+			UE_LOG(LogInfiniteHorror, Verbose, TEXT("%s: No ground found under NPC spawn point; retrying."), *GetName());
+			NPCRespawnTimer = 0.5f;
+			return;
+		}
 
 		// Set the Z position just above the terrain height
 		SpawnLocation.Z = TerrainHeight + NPCHeightOffset; 

@@ -40,7 +40,8 @@ protected:
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
     /**
-     * @brief Spawns pawns for every player that was waiting on terrain streaming and removes the loading overlay.
+     * @brief Spawns pawns for every player that was waiting on terrain streaming, then keeps the
+     * loading overlay up until rendering has settled around them.
      */
     UFUNCTION()
     void OnInitialPatchesLoaded();
@@ -65,10 +66,42 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Settings")
     TObjectPtr<UGameSettings> GameSettings;
 
+    /**
+     * @brief Minimum seconds the loading overlay stays up after the players spawn, so streaming
+     * (Nanite pages, texture mips) can start around their real view before the overlay drops.
+     */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Loading", meta = (ClampMin = "0.0"))
+    float MinRenderSettleTime = 0.5f;
+
+    /**
+     * @brief Seconds that streaming and asset/shader compilation must stay idle before the overlay is removed.
+     */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Loading", meta = (ClampMin = "0.0"))
+    float RenderSettleStableTime = 0.3f;
+
+    /**
+     * @brief Upper bound in seconds on the render-settle wait. The terrain and its collision already
+     * exist at this point, so lifting the overlay early can only cause visual pop, not falling.
+     */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Loading", meta = (ClampMin = "0.0"))
+    float MaxRenderSettleTime = 15.0f;
+
 private:
     APatchStreamingManager* FindPatchStreamingManager() const;
     void ShowLoadingOverlay();
     void HideLoadingOverlay();
+    void BeginRenderSettle();
+    void PollRenderSettle();
+    static bool IsRenderWorkPending(FString& OutReason);
+    void SetPlayersInputBlocked(bool bBlocked);
+
+    /* Players whose input is blocked while the overlay hides the settle phase. */
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<APlayerController>> PlayersBehindOverlay;
+
+    FTimerHandle RenderSettleTimerHandle;
+    double RenderSettleStartTime = 0.0;
+    double RenderIdleSinceTime = -1.0;
 
     UPROPERTY(Transient)
     TArray<TObjectPtr<APlayerController>> PlayersWaitingForTerrain;
