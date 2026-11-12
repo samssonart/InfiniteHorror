@@ -84,3 +84,7 @@ Intermediate/*
 # Cache files for the editor to use
 DerivedDataCache/*
 InfiniteHorror.sln.DotSettings.user
+
+InfiniteHorror.slnx
+
+Automation_InfiniteHorror.slnx
