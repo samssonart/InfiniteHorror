@@ -62,6 +62,12 @@ private:
 	*/
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "NPCs", meta = (AllowPrivateAccess = "true"))
 	float NPCSpawnRadius = 500.0f;
+	
+	/*
+	* @brief The minimum distance at which NPCs can spawn from the player.
+	*/
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "NPCs", meta = (AllowPrivateAccess = "true"))
+	float NPCSpawnMinDistance = 500.0f;
 
 	/*
 	* @brief The max wait time after a NPC is destroyed to spawn another, in seconds.

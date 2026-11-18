@@ -74,8 +74,12 @@ void ANPCFactory::SpawnNPC(int NPCIndex)
 {
 	if (!bIsNPCInPlay && PlayerActor && NPCRefs.IsValidIndex(NPCIndex))
 	{
+		float curatedSpawnRadius = FMath::RandRange(NPCSpawnMinDistance, NPCSpawnRadius);
+		float RandomSignFloat = FMath::RandBool() ? 1.0f : -1.0f;
 		FVector SpawnLocation = PlayerActor->GetActorLocation() +
-			FVector(FMath::RandRange(-NPCSpawnRadius, NPCSpawnRadius), FMath::RandRange(-NPCSpawnRadius, NPCSpawnRadius), 0.0f);
+			FVector(FMath::RandRange(NPCSpawnMinDistance, curatedSpawnRadius) * RandomSignFloat, 
+				FMath::RandRange(NPCSpawnMinDistance, curatedSpawnRadius) * RandomSignFloat,
+				0.0f);
 		// Get the terrain height at the new position
 		float TerrainHeight = 0.0f;
 		FHitResult HitResult;
