@@ -3,6 +3,7 @@
 
 #include "UI/ButtonMenuWidget.h"
 #include "UI/MenuButton.h"
+#include "UI/SettingsScreenWidget.h"
 #include "Components/PanelWidget.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Widgets/CommonActivatableWidgetContainer.h"
@@ -86,6 +87,10 @@ UCommonActivatableWidget* UButtonMenuWidget::PushScreen(TSubclassOf<UCommonActiv
 	if (UButtonMenuWidget* ScreenMenu = Cast<UButtonMenuWidget>(Screen))
 	{
 		ScreenMenu->SetOwningStack(Stack, ModalStack.Get());
+	}
+	else if (USettingsScreenWidget* SettingsScreen = Cast<USettingsScreenWidget>(Screen))
+	{
+		SettingsScreen->SetModalStack(ModalStack.Get());
 	}
 	return Screen;
 }

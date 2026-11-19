@@ -8,6 +8,9 @@
 #include "InfiniteHorrorLog.h"
 #include "EnhancedInputComponent.h"
 #include "InputAction.h"
+#include "InputMappingContext.h"
+#include "EnhancedInputSubsystems.h"
+#include "Player/InputRebinding.h"
 #include "CommonInputModeTypes.h"
 #include "Input/CommonUIActionRouterBase.h"
 #include "Input/UIActionBindingHandle.h"
@@ -22,12 +25,23 @@ AMainCharacterController::AMainCharacterController()
 	{
 		PauseMenuAction = PauseMenuActionFinder.Object;
 	}
+
+	static ConstructorHelpers::FObjectFinder<UInputMappingContext> MappingContextFinder(TEXT("/Game/Input/IMC_MainCharacter"));
+	if (MappingContextFinder.Succeeded())
+	{
+		RebindableMappingContext = MappingContextFinder.Object;
+	}
 }
 
 void AMainCharacterController::BeginPlay()
 {
 	Super::BeginPlay();
 	ApplyGameInputConfig();
+
+	if (IsLocalController())
+	{
+		InputRebinding::RegisterMappingContext(GetLocalPlayer(), RebindableMappingContext);
+	}
 }
 
 void AMainCharacterController::ApplyGameInputConfig()
@@ -52,6 +66,25 @@ void AMainCharacterController::SetupInputComponent()
 			UE_LOG(LogInfiniteHorror, Warning, TEXT("%s: PauseMenuAction is not set; pause menu input will not be bound."), *GetName());
 		}
 	}
+
+	InputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &AMainCharacterController::HandleEscapeKey).bExecuteWhenPaused = true;
+	InputComponent->BindKey(EKeys::Gamepad_Special_Right, IE_Pressed, this, &AMainCharacterController::HandleGamepadStartKey).bExecuteWhenPaused = true;
+}
+
+void AMainCharacterController::HandleReservedPauseKey(FKey Key)
+{
+	// While the Menu action still uses this key it already toggled the menu; don't toggle it back.
+	if (PauseMenuAction)
+	{
+		if (const UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
+		{
+			if (Subsystem->QueryKeysMappedToAction(PauseMenuAction).Contains(Key))
+			{
+				return;
+			}
+		}
+	}
+	TogglePauseMenu();
 }
 
 void AMainCharacterController::TogglePauseMenu()

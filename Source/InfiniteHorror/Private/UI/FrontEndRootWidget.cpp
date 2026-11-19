@@ -71,6 +71,6 @@ void UFrontEndRootWidget::ShowMainMenu()
 	// Lets the main menu open screens such as Settings on top of itself.
 	if (UButtonMenuWidget* MainMenuWidget = Cast<UButtonMenuWidget>(MainMenu))
 	{
-		MainMenuWidget->SetOwningStack(MenuStack);
+		MainMenuWidget->SetOwningStack(MenuStack, ModalStack);
 	}
 }

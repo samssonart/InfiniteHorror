@@ -41,6 +41,10 @@ private:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UCommonActivatableWidgetStack> MenuStack;
 
+	/* Optional container for dialogs, drawn over MenuStack (place it after MenuStack in an overlay). Bound by name from the UMG designer. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UCommonActivatableWidgetStack> ModalStack;
+
 	bool bFlowStarted = false;
 	bool bMainMenuShown = false;
 };

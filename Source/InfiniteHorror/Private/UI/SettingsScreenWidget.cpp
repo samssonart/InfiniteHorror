@@ -10,6 +10,7 @@
 #include "Components/WidgetSwitcher.h"
 #include "Groups/CommonButtonGroupBase.h"
 #include "Input/UIActionBindingHandle.h"
+#include "Widgets/CommonActivatableWidgetContainer.h"
 
 USettingsScreenWidget::USettingsScreenWidget(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
@@ -42,6 +43,7 @@ void USettingsScreenWidget::BuildTabs()
 	{
 		if (USettingsSectionWidget* Section = Cast<USettingsSectionWidget>(SectionSwitcher->GetChildAt(ChildIndex)))
 		{
+			Section->SetOwningScreen(this);
 			Sections.Add(Section);
 		}
 		else
@@ -100,6 +102,10 @@ void USettingsScreenWidget::NativeOnActivated()
 void USettingsScreenWidget::NativeOnDeactivated()
 {
 	// Also covers the pause menu closing every screen at once.
+	for (USettingsSectionWidget* Section : Sections)
+	{
+		Section->OnSettingsClosed();
+	}
 	if (UGameSettings* GameSettings = UGameSettings::Get())
 	{
 		GameSettings->SaveSettings();
@@ -111,6 +117,29 @@ void USettingsScreenWidget::NativeOnDeactivated()
 void USettingsScreenWidget::CloseSettings()
 {
 	DeactivateWidget();
+}
+
+void USettingsScreenWidget::SetModalStack(UCommonActivatableWidgetStack* InModalStack)
+{
+	ModalStack = InModalStack;
+}
+
+UCommonActivatableWidget* USettingsScreenWidget::PushModal(TSubclassOf<UCommonActivatableWidget> DialogClass)
+{
+	if (!DialogClass)
+	{
+		UE_LOG(LogInfiniteHorror, Warning, TEXT("%s: Cannot open a dialog whose class is not set."), *GetName());
+		return nullptr;
+	}
+
+	UCommonActivatableWidgetStack* Stack = ModalStack.Get();
+	if (!Stack)
+	{
+		UE_LOG(LogInfiniteHorror, Warning, TEXT("%s: Cannot open %s because this screen has no modal stack."), *GetName(), *DialogClass->GetName());
+		return nullptr;
+	}
+
+	return Stack->AddWidget<UCommonActivatableWidget>(DialogClass);
 }
 
 void USettingsScreenWidget::HandleTabSelected(UCommonButtonBase* Button, int32 ButtonIndex)

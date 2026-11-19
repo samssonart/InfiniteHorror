@@ -10,7 +10,7 @@ public class InfiniteHorror : ModuleRules
 	
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput",
 			"Foliage", "AIModule", "NavigationSystem", "GameplayTasks", "Slate", "SlateCore", "UMG", "GameplayAbilities", "GameplayTags",
-			"CommonUI", "CommonInput" });
+			"CommonUI", "CommonInput", "DeveloperSettings" });
 		
 		PrivateDependencyModuleNames.Add("MoviePlayer");
 

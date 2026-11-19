@@ -8,6 +8,7 @@
 
 class UCommonActivatableWidget;
 class UInputAction;
+class UInputMappingContext;
 class UMenuStackHostWidget;
 class UPauseMenuWidget;
 
@@ -64,6 +65,12 @@ protected:
 private:
 	void TogglePauseMenu();
 
+	/* Esc and gamepad Start always reach the pause menu, even after the Menu action is rebound, so a
+	   player can't lock themselves out. Skipped while the action is still mapped to that key. */
+	void HandleReservedPauseKey(FKey Key);
+	void HandleEscapeKey() { HandleReservedPauseKey(EKeys::Escape); }
+	void HandleGamepadStartKey() { HandleReservedPauseKey(EKeys::Gamepad_Special_Right); }
+
 	/* CommonUI keeps the last applied config when no activatable widget remains, so this is explicit. */
 	void ApplyGameInputConfig();
 
@@ -73,6 +80,10 @@ private:
 	/** Toggles the pause menu. Must have bTriggerWhenPaused enabled so it can also close the menu. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UInputAction> PauseMenuAction;
+
+	/** Context whose player-mappable keys are registered with the Enhanced Input user settings, so saved custom keys apply. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UInputMappingContext> RebindableMappingContext;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI", meta = (AllowPrivateAccess = "true"))
 	TSubclassOf<UPauseMenuWidget> PauseMenuClass;

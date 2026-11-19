@@ -6,6 +6,7 @@
 #include "CommonActivatableWidget.h"
 #include "SettingsScreenWidget.generated.h"
 
+class UCommonActivatableWidgetStack;
 class UCommonButtonBase;
 class UCommonButtonGroupBase;
 class UMenuButton;
@@ -38,6 +39,18 @@ public:
 	 * can still go back.
 	 */
 	virtual TOptional<FUIInputConfig> GetDesiredInputConfig() const override;
+
+	/**
+	 * @brief Sets the stack that dialogs opened from this screen are pushed onto. Called by whoever
+	 * opens the screen (UButtonMenuWidget::PushScreen).
+	 */
+	void SetModalStack(UCommonActivatableWidgetStack* InModalStack);
+
+	/**
+	 * @brief Pushes a dialog onto the modal stack, so it draws over this screen while the screen stays visible.
+	 * @return The opened dialog, or null if the class is unset or the screen has no modal stack.
+	 */
+	UCommonActivatableWidget* PushModal(TSubclassOf<UCommonActivatableWidget> DialogClass);
 
 protected:
 	virtual void NativeOnInitialized() override;
@@ -74,4 +87,6 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UCommonButtonGroupBase> TabGroup;
+
+	TWeakObjectPtr<UCommonActivatableWidgetStack> ModalStack;
 };

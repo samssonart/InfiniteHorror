@@ -7,6 +7,7 @@
 #include "SettingsSectionWidget.generated.h"
 
 class UGameSettings;
+class USettingsScreenWidget;
 
 /**
  * @brief One page of the settings screen (Gameplay, Input, Graphics...). Place instances inside the
@@ -29,6 +30,17 @@ public:
 	virtual void RefreshFromSettings();
 
 	/**
+	 * @brief Called when the settings screen closes, just before the game settings are saved.
+	 * Sections that save elsewhere (such as Enhanced Input's key bindings) save here.
+	 */
+	virtual void OnSettingsClosed();
+
+	/**
+	 * @brief Set by the settings screen that holds this section.
+	 */
+	void SetOwningScreen(USettingsScreenWidget* InScreen);
+
+	/**
 	 * @brief Widget that receives focus when the section is shown, for keyboard and gamepad navigation.
 	 */
 	virtual UWidget* GetDesiredFocusTarget() const;
@@ -40,6 +52,11 @@ protected:
 	static UGameSettings* GetGameSettings();
 
 	/**
+	 * @brief The settings screen holding this section, for opening dialogs over it.
+	 */
+	USettingsScreenWidget* GetOwningScreen() const;
+
+	/**
 	 * @brief Blueprint hook that runs after RefreshFromSettings.
 	 */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Settings", meta = (DisplayName = "On Refresh From Settings"))
@@ -48,4 +65,7 @@ protected:
 	/** Label of this section's tab. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Settings")
 	FText SectionTitle;
+
+private:
+	TWeakObjectPtr<USettingsScreenWidget> OwningScreen;
 };
