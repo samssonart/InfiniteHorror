@@ -7,6 +7,7 @@
 #include "SettingsScreenWidget.generated.h"
 
 class UCommonActivatableWidgetStack;
+class UConfirmationDialogWidget;
 class UCommonButtonBase;
 class UCommonButtonGroupBase;
 class UMenuButton;
@@ -58,10 +59,14 @@ protected:
 	virtual void NativeOnDeactivated() override;
 	virtual UWidget* NativeGetDesiredFocusTarget() const override;
 
+	/** The back action goes through CloseSettings, so unapplied changes are confirmed first. */
+	virtual bool NativeOnHandleBackAction() override;
+
 private:
 	void BuildTabs();
 	void ShowSection(int32 SectionIndex);
 	void HandleTabSelected(UCommonButtonBase* Button, int32 ButtonIndex);
+	void HandleDiscardResult(bool bDiscard);
 
 	/** Widget class created for each section tab. */
 	UPROPERTY(EditDefaultsOnly, Category = "Settings")
@@ -74,6 +79,10 @@ private:
 	/* Panel the generated tab buttons are added to; bound by name from the UMG designer. */
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UPanelWidget> TabContainer;
+
+	/** Asks whether to discard unapplied changes when the screen is closed. Without it they are discarded silently. */
+	UPROPERTY(EditDefaultsOnly, Category = "Settings")
+	TSubclassOf<UConfirmationDialogWidget> DiscardChangesDialogClass;
 
 	/* Optional explicit back button, for mouse users. */
 	UPROPERTY(meta = (BindWidgetOptional))

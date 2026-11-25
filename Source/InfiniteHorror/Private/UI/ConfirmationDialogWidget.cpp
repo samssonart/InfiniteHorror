@@ -18,6 +18,48 @@ void UConfirmationDialogWidget::Setup(const FText& Message, const FText& Confirm
 	ConfirmButton->SetButtonText(ConfirmLabel);
 	CancelButton->SetButtonText(CancelLabel);
 	ResultDelegate = MoveTemp(OnResult);
+
+	// A pooled instance may still be counting down from its previous use.
+	StopCountdown();
+}
+
+void UConfirmationDialogWidget::StartCountdown(float Seconds, const FText& MessageFormat)
+{
+	StopCountdown();
+	CountdownFormat = MessageFormat;
+	CountdownRemaining = FMath::Max(Seconds, 0.0f);
+	UpdateCountdownText();
+	CountdownTickerHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UConfirmationDialogWidget::TickCountdown));
+}
+
+void UConfirmationDialogWidget::StopCountdown()
+{
+	if (CountdownTickerHandle.IsValid())
+	{
+		FTSTicker::RemoveTicker(CountdownTickerHandle);
+		CountdownTickerHandle.Reset();
+	}
+}
+
+bool UConfirmationDialogWidget::TickCountdown(float DeltaTime)
+{
+	CountdownRemaining -= DeltaTime;
+	if (CountdownRemaining <= 0.0f)
+	{
+		CountdownTickerHandle.Reset();
+		// Running out of time counts as cancelling.
+		Close(false);
+		return false;
+	}
+	UpdateCountdownText();
+	return true;
+}
+
+void UConfirmationDialogWidget::UpdateCountdownText()
+{
+	FFormatNamedArguments Args;
+	Args.Add(TEXT("Seconds"), FMath::CeilToInt(CountdownRemaining));
+	MessageText->SetText(FText::Format(CountdownFormat, Args));
 }
 
 void UConfirmationDialogWidget::NativeOnInitialized()
@@ -54,6 +96,8 @@ void UConfirmationDialogWidget::HandleCancelClicked()
 
 void UConfirmationDialogWidget::Close(bool bConfirmed)
 {
+	StopCountdown();
+
 	// Unbind before deactivating: deactivation calls back into Close, and the dialog instance may be
 	// pooled and reused by its stack once it is released.
 	FOnConfirmationResult Result = MoveTemp(ResultDelegate);

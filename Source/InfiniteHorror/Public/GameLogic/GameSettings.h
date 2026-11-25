@@ -47,8 +47,27 @@ public:
 	*/
 	void InitializeSettings();
 
+	/**
+	 * @brief Console variables the player switched from the graphics settings (for example
+	 * r.DynamicGlobalIlluminationMethod), applied after the scalability groups.
+	 */
+	const TMap<FName, int32>& GetGraphicsConsoleVariables() const { return GraphicsConsoleVariables; }
+	void SetGraphicsConsoleVariables(const TMap<FName, int32>& NewValues) { GraphicsConsoleVariables = NewValues; }
+
+	/**
+	 * @brief Applies resolution and non-resolution settings like ApplySettings, but doesn't save,
+	 * so a display change can wait for the player to confirm it.
+	 */
+	void ApplySettingsWithoutSaving();
+
+	virtual void ApplyNonResolutionSettings() override;
+
 protected:
 	UPROPERTY(config, EditAnywhere, BlueprintReadWrite, Category = "Difficulty")
 	EDifficulty GameDifficulty;
+
+	/** Console variable name to the value the player chose. Variables not listed keep their project value. */
+	UPROPERTY(config)
+	TMap<FName, int32> GraphicsConsoleVariables;
 };
 

@@ -4,6 +4,7 @@
 #include "UI/SettingsScreenWidget.h"
 #include "UI/SettingsSectionWidget.h"
 #include "UI/MenuButton.h"
+#include "UI/ConfirmationDialogWidget.h"
 #include "GameLogic/GameSettings.h"
 #include "InfiniteHorrorLog.h"
 #include "Components/PanelWidget.h"
@@ -104,6 +105,8 @@ void USettingsScreenWidget::NativeOnDeactivated()
 	// Also covers the pause menu closing every screen at once.
 	for (USettingsSectionWidget* Section : Sections)
 	{
+		// However the screen closed (including the pause key, which skips the prompt), unapplied edits go.
+		Section->DiscardPendingChanges();
 		Section->OnSettingsClosed();
 	}
 	if (UGameSettings* GameSettings = UGameSettings::Get())
@@ -116,7 +119,34 @@ void USettingsScreenWidget::NativeOnDeactivated()
 
 void USettingsScreenWidget::CloseSettings()
 {
+	const bool bHasPendingChanges = Sections.ContainsByPredicate([](const USettingsSectionWidget* Section) { return Section->HasPendingChanges(); });
+	if (bHasPendingChanges && DiscardChangesDialogClass)
+	{
+		if (UConfirmationDialogWidget* Dialog = Cast<UConfirmationDialogWidget>(PushModal(DiscardChangesDialogClass)))
+		{
+			// Cancelling (or the back action on the dialog) keeps the player on this screen.
+			Dialog->Setup(NSLOCTEXT("Settings", "DiscardPrompt", "You have changes that haven't been applied.\nDiscard them?"),
+				NSLOCTEXT("Settings", "DiscardConfirm", "DISCARD"), NSLOCTEXT("Settings", "DiscardCancel", "CANCEL"),
+				FOnConfirmationResult::CreateUObject(this, &USettingsScreenWidget::HandleDiscardResult));
+			return;
+		}
+	}
+
 	DeactivateWidget();
+}
+
+void USettingsScreenWidget::HandleDiscardResult(bool bDiscard)
+{
+	if (bDiscard && IsActivated())
+	{
+		DeactivateWidget();
+	}
+}
+
+bool USettingsScreenWidget::NativeOnHandleBackAction()
+{
+	CloseSettings();
+	return true;
 }
 
 void USettingsScreenWidget::SetModalStack(UCommonActivatableWidgetStack* InModalStack)

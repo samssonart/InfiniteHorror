@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "CommonActivatableWidget.h"
+#include "Containers/Ticker.h"
 #include "ConfirmationDialogWidget.generated.h"
 
 class UCommonTextBlock;
@@ -35,6 +36,14 @@ public:
 	 */
 	void Setup(const FText& Message, const FText& ConfirmLabel, const FText& CancelLabel, FOnConfirmationResult OnResult);
 
+	/**
+	 * @brief Cancels the dialog automatically after a delay, showing the time left. Call after Setup.
+	 * Counts real time, so it also runs while the game is paused.
+	 * @param Seconds Time before the dialog cancels itself.
+	 * @param MessageFormat Replaces the message; {Seconds} is replaced by the whole seconds left.
+	 */
+	void StartCountdown(float Seconds, const FText& MessageFormat);
+
 protected:
 	virtual void NativeOnInitialized() override;
 	virtual void NativeOnDeactivated() override;
@@ -46,6 +55,10 @@ private:
 
 	/** Closes the dialog and reports the result. Does nothing if the result was already reported. */
 	void Close(bool bConfirmed);
+
+	void StopCountdown();
+	bool TickCountdown(float DeltaTime);
+	void UpdateCountdownText();
 
 	/** Text block showing the question. Must be named "MessageText" in the UMG designer. */
 	UPROPERTY(meta = (BindWidget))
@@ -60,4 +73,8 @@ private:
 	TObjectPtr<UMenuButton> CancelButton;
 
 	FOnConfirmationResult ResultDelegate;
+
+	FText CountdownFormat;
+	float CountdownRemaining = 0.0f;
+	FTSTicker::FDelegateHandle CountdownTickerHandle;
 };

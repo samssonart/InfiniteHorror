@@ -36,6 +36,15 @@ public:
 	virtual void OnSettingsClosed();
 
 	/**
+	 * @brief Whether the section holds edits the player hasn't applied yet. Sections that edit a pending
+	 * copy (with Apply/Revert) report them, so the screen can ask before closing.
+	 */
+	virtual bool HasPendingChanges() const { return false; }
+
+	/** Throws away edits that weren't applied. */
+	virtual void DiscardPendingChanges() {}
+
+	/**
 	 * @brief Set by the settings screen that holds this section.
 	 */
 	void SetOwningScreen(USettingsScreenWidget* InScreen);

@@ -4,6 +4,8 @@
 #include "GameLogic/GameSettings.h"
 #include "InfiniteHorrorLog.h"
 #include "Engine/Engine.h"
+#include "ComponentRecreateRenderStateContext.h"
+#include "HAL/IConsoleManager.h"
 
 UGameSettings::UGameSettings(const FObjectInitializer& ObjectInitializer)
 {
@@ -47,3 +49,33 @@ void UGameSettings::InitializeSettings()
 }
 
 
+
+void UGameSettings::ApplySettingsWithoutSaving()
+{
+	{
+		// Same as ApplySettings: one render state recreate for all the changed console variables.
+		FGlobalComponentRecreateRenderStateContext Context;
+		ApplyResolutionSettings(false);
+		ApplyNonResolutionSettings();
+	}
+	RequestUIUpdate();
+}
+
+void UGameSettings::ApplyNonResolutionSettings()
+{
+	Super::ApplyNonResolutionSettings();
+
+	// After the scalability groups, and at game-setting priority, so these hard switches win over both
+	// the scalability presets and the project settings.
+	for (const TPair<FName, int32>& Entry : GraphicsConsoleVariables)
+	{
+		if (IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(*Entry.Key.ToString()))
+		{
+			Variable->Set(Entry.Value, ECVF_SetByGameSetting);
+		}
+		else
+		{
+			UE_LOG(LogInfiniteHorror, Warning, TEXT("Graphics setting refers to unknown console variable '%s'."), *Entry.Key.ToString());
+		}
+	}
+}
