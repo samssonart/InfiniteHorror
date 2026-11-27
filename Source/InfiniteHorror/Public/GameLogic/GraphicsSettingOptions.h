@@ -39,6 +39,52 @@ enum class EGraphicsFeature : uint8
 	WindowedModes,
 };
 
+/**
+ * Holds while a console variable has one of the listed values. The value checked is the effective one for
+ * the pending settings, including what the pending scalability levels will set it to
+ * (UGraphicsSettingOption::GetEffectiveConsoleVariable).
+ */
+USTRUCT(BlueprintType)
+struct FGraphicsOptionCondition
+{
+	GENERATED_BODY()
+
+	FGraphicsOptionCondition() = default;
+	FGraphicsOptionCondition(FName InConsoleVariable, const TArray<int32>& InValues)
+		: ConsoleVariable(InConsoleVariable), Values(InValues)
+	{
+	}
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Graphics")
+	FName ConsoleVariable;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Graphics")
+	TArray<int32> Values;
+
+	bool IsMet(const FGraphicsSettingsState& State) const;
+};
+
+/** Holds while every one of its conditions holds. Lists of these hold when any one of them does. */
+USTRUCT(BlueprintType)
+struct FGraphicsOptionConditionGroup
+{
+	GENERATED_BODY()
+
+	FGraphicsOptionConditionGroup() = default;
+	FGraphicsOptionConditionGroup(const TArray<FGraphicsOptionCondition>& InAllOf)
+		: AllOf(InAllOf)
+	{
+	}
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Graphics")
+	TArray<FGraphicsOptionCondition> AllOf;
+
+	bool IsMet(const FGraphicsSettingsState& State) const;
+
+	/** True when Groups is empty or any group holds. */
+	static bool IsAnyMet(const TArray<FGraphicsOptionConditionGroup>& Groups, const FGraphicsSettingsState& State);
+};
+
 /** One choice of a console variable option. */
 USTRUCT(BlueprintType)
 struct FGraphicsOptionChoice
@@ -60,19 +106,17 @@ struct FGraphicsOptionChoice
 	/** The choice is left out when this feature isn't available. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Graphics")
 	EGraphicsFeature RequiredFeature = EGraphicsFeature::None;
-};
 
-/** Shows an option only while a console variable has one of the listed values. */
-USTRUCT(BlueprintType)
-struct FGraphicsOptionCondition
-{
-	GENERATED_BODY()
-
+	/**
+	 * If set, the choice only takes effect while one of these holds (Lumen needs GI or reflection quality
+	 * high enough to allow it). Otherwise it can still be picked, but shows InactiveLabel.
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Graphics")
-	FName ConsoleVariable;
+	TArray<FGraphicsOptionConditionGroup> ActiveWhenAny;
 
+	/** Shown instead of Label while ActiveWhenAny doesn't hold, e.g. "Lumen (off at this GI quality)". */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Graphics")
-	TArray<int32> Values;
+	FText InactiveLabel;
 };
 
 /**
@@ -111,6 +155,14 @@ public:
 
 	/** Whether Feature is available on this machine. */
 	static bool IsFeatureSupported(EGraphicsFeature Feature);
+
+	/**
+	 * @brief The value a console variable will have once State is applied: the state's own override if it
+	 * has one; else what the state's scalability levels set it to (read from the scalability ini, as the
+	 * engine does), unless something with higher priority than scalability already set it; else its
+	 * current value.
+	 */
+	static int32 GetEffectiveConsoleVariable(const FGraphicsSettingsState& State, FName Name);
 
 	/**
 	 * @brief Creates every built-in engine graphics option this machine supports, in display order:
@@ -168,6 +220,9 @@ public:
 
 	/** The level field of a group in the quality levels. */
 	static int32 Scalability::FQualityLevels::* GetGroupField(EGraphicsQualityGroup Group);
+
+	/** The group's section name in the scalability ini, without the level ("ShadowQuality"). */
+	static const TCHAR* GetIniSectionName(EGraphicsQualityGroup Group);
 
 	/** Display name of a quality level (Low, Medium...). */
 	static FText GetLevelName(int32 Level);
@@ -299,8 +354,8 @@ public:
 	/** Configures the option; for options created in code. */
 	void Setup(FName InConsoleVariable, const TArray<FGraphicsOptionChoice>& InChoices, EGraphicsFeature InRequiredFeature = EGraphicsFeature::None);
 
-	/** Shows the option only while one of these conditions holds. */
-	void AddRelevanceCondition(FName InConsoleVariable, const TArray<int32>& InValues);
+	/** Shows the option while all of these conditions hold. Each call adds an alternative (OR). */
+	void AddRelevanceCondition(const TArray<FGraphicsOptionCondition>& AllOf);
 
 	/** Hidden when the variable doesn't exist or fewer than two choices are available. */
 	virtual bool IsSupported() const override;
@@ -318,7 +373,7 @@ private:
 
 	/** If set, the option only shows while at least one of these holds. */
 	UPROPERTY(EditAnywhere, Category = "Option")
-	TArray<FGraphicsOptionCondition> RelevantWhenAny;
+	TArray<FGraphicsOptionConditionGroup> RelevantWhenAny;
 
 	void GetAvailableChoices(TArray<const FGraphicsOptionChoice*>& OutChoices) const;
 	void GetChoices(const FGraphicsSettingsState& State, TArray<int32>& OutValues, TArray<FText>& OutLabels) const;

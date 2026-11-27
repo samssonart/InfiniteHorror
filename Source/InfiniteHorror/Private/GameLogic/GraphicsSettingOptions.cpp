@@ -8,6 +8,10 @@
 #include "RHI.h"
 #include "Engine/Engine.h"
 #include "GameFramework/GameUserSettings.h"
+#include "Misc/ConfigUtilities.h"
+#include "CoreGlobals.h"
+#include "Algo/AllOf.h"
+#include "Algo/AnyOf.h"
 
 #define LOCTEXT_NAMESPACE "GraphicsSettings"
 
@@ -51,6 +55,67 @@ bool UGraphicsSettingOption::IsFeatureSupported(EGraphicsFeature Feature)
 		return FPlatformProperties::SupportsWindowedMode();
 	}
 	return false;
+}
+
+int32 UGraphicsSettingOption::GetEffectiveConsoleVariable(const FGraphicsSettingsState& State, FName Name)
+{
+	// The player's own choice is applied at game-override priority, above scalability.
+	if (const int32* Override = State.ConsoleVariables.Find(Name))
+	{
+		return *Override;
+	}
+
+	IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(*Name.ToString());
+	if (!Variable)
+	{
+		return 0;
+	}
+
+	// Set by something scalability can't override (project settings, device profile, console...).
+	if ((static_cast<uint32>(Variable->GetFlags()) & ECVF_SetByMask) > static_cast<uint32>(ECVF_SetByScalability))
+	{
+		return Variable->GetInt();
+	}
+
+	// What the pending levels will set it to. Same sections and order as Scalability::SetQualityLevels,
+	// so a later group overrides an earlier one, as it does in the engine.
+	TOptional<int32> FromScalability;
+	const Scalability::FQualityLevels Counts = Scalability::GetQualityLevelCounts();
+	const UEnum* GroupEnum = StaticEnum<EGraphicsQualityGroup>();
+	for (int32 EnumIndex = 0; EnumIndex < GroupEnum->NumEnums() - 1; ++EnumIndex)
+	{
+		const EGraphicsQualityGroup Group = static_cast<EGraphicsQualityGroup>(GroupEnum->GetValueByIndex(EnumIndex));
+		int32 Scalability::FQualityLevels::* Field = UScalabilityGroupOption::GetGroupField(Group);
+		const FString Section = Scalability::GetScalabilitySectionString(UScalabilityGroupOption::GetIniSectionName(Group),
+			State.Quality.*Field, FMath::Max(Counts.*Field, 1));
+
+		UE::ConfigUtilities::ForEachCVarInSectionFromIni(*Section, *GScalabilityIni,
+			[Variable, &FromScalability](IConsoleVariable* SectionVariable, const FString& /*Key*/, const FString& Value)
+			{
+				if (SectionVariable == Variable)
+				{
+					FromScalability = FCString::Atoi(*Value);
+				}
+			});
+	}
+
+	// Not in the pending presets: it keeps whatever it has now.
+	return FromScalability.Get(Variable->GetInt());
+}
+
+bool FGraphicsOptionCondition::IsMet(const FGraphicsSettingsState& State) const
+{
+	return Values.Contains(UGraphicsSettingOption::GetEffectiveConsoleVariable(State, ConsoleVariable));
+}
+
+bool FGraphicsOptionConditionGroup::IsMet(const FGraphicsSettingsState& State) const
+{
+	return Algo::AllOf(AllOf, [&State](const FGraphicsOptionCondition& Condition) { return Condition.IsMet(State); });
+}
+
+bool FGraphicsOptionConditionGroup::IsAnyMet(const TArray<FGraphicsOptionConditionGroup>& Groups, const FGraphicsSettingsState& State)
+{
+	return Groups.Num() == 0 || Algo::AnyOf(Groups, [&State](const FGraphicsOptionConditionGroup& Group) { return Group.IsMet(State); });
 }
 
 int32 UGraphicsSettingOption::FindOrAppend(TArray<int32>& Values, TArray<FText>& Labels, int32 Value, const FText& Label)
@@ -117,36 +182,61 @@ void UGraphicsSettingOption::CreateDefaultOptions(UObject* Outer, TArray<TObject
 
 	// Lighting method hard switches. The GI and Reflections groups above already turn Lumen off at
 	// Low (and Medium for reflections) through the scalability presets; these pick the method outright.
+	// What actually renders follows the renderer's rules (ShouldRenderLumenDiffuseGI/Reflections):
+	// - Lumen GI: method Lumen, and allowed by the GI quality preset (r.Lumen.DiffuseIndirect.Allow);
+	// - Lumen reflections: method Lumen, allowed by the reflection preset (r.Lumen.Reflections.Allow),
+	//   and either Lumen GI active or hardware ray tracing (standalone reflections use hit lighting).
+	// A Lumen choice cancelled out by those says so in its label, rather than claiming to be in use.
+	const FGraphicsOptionCondition GIMethodIsLumen(TEXT("r.DynamicGlobalIlluminationMethod"), { 1 });
+	const FGraphicsOptionCondition LumenGIAllowed(TEXT("r.Lumen.DiffuseIndirect.Allow"), { 1 });
+	const FGraphicsOptionCondition ReflectionMethodIsLumen(TEXT("r.ReflectionMethod"), { 1 });
+	const FGraphicsOptionCondition LumenReflectionsAllowed(TEXT("r.Lumen.Reflections.Allow"), { 1 });
+	const FGraphicsOptionCondition HardwareRTOn(TEXT("r.Lumen.HardwareRayTracing"), { 1 });
+	const bool bHardwareRT = IsFeatureSupported(EGraphicsFeature::HardwareRayTracing);
 	{
+		FGraphicsOptionChoice Lumen(LOCTEXT("GILumen", "Lumen"), 1, EGraphicsFeature::Lumen);
+		Lumen.ActiveWhenAny.Emplace(TArray<FGraphicsOptionCondition>{ LumenGIAllowed });
+		Lumen.InactiveLabel = LOCTEXT("GILumenInactive", "Lumen (off at this GI quality)");
+
 		UConsoleVariableOption* GIMethod = NewObject<UConsoleVariableOption>(Outer);
 		GIMethod->SetDisplayName(LOCTEXT("GIMethod", "Global Illumination Method"));
 		GIMethod->Setup(TEXT("r.DynamicGlobalIlluminationMethod"), {
 			{ LOCTEXT("GINone", "None"), 0 },
-			{ LOCTEXT("GILumen", "Lumen"), 1, EGraphicsFeature::Lumen },
+			Lumen,
 			{ LOCTEXT("GIScreenSpace", "Screen Space"), 2 },
 		});
 		Add(GIMethod);
 	}
 	{
+		FGraphicsOptionChoice Lumen(LOCTEXT("ReflLumen", "Lumen"), 1, EGraphicsFeature::Lumen);
+		Lumen.ActiveWhenAny.Emplace(TArray<FGraphicsOptionCondition>{ LumenReflectionsAllowed, GIMethodIsLumen, LumenGIAllowed });
+		if (bHardwareRT)
+		{
+			Lumen.ActiveWhenAny.Emplace(TArray<FGraphicsOptionCondition>{ LumenReflectionsAllowed, HardwareRTOn });
+		}
+		Lumen.InactiveLabel = LOCTEXT("ReflLumenInactive", "Lumen (inactive with these settings)");
+
 		UConsoleVariableOption* ReflectionMethod = NewObject<UConsoleVariableOption>(Outer);
 		ReflectionMethod->SetDisplayName(LOCTEXT("ReflectionMethod", "Reflection Method"));
 		ReflectionMethod->Setup(TEXT("r.ReflectionMethod"), {
 			{ LOCTEXT("ReflNone", "None"), 0 },
-			{ LOCTEXT("ReflLumen", "Lumen"), 1, EGraphicsFeature::Lumen },
+			Lumen,
 			{ LOCTEXT("ReflScreenSpace", "Screen Space"), 2 },
 		});
 		Add(ReflectionMethod);
 	}
 	{
-		// Only on GPUs with ray tracing, and only while Lumen is in use for GI or reflections.
+		// Only on GPUs with ray tracing, and only while Lumen GI or reflections could render: method Lumen
+		// and allowed by the quality preset. (Not requiring Lumen GI for reflections here, since hardware
+		// ray tracing is what lets reflections run without it.)
 		UConsoleVariableOption* HardwareRT = NewObject<UConsoleVariableOption>(Outer);
 		HardwareRT->SetDisplayName(LOCTEXT("HardwareRT", "Hardware Ray Tracing"));
 		HardwareRT->Setup(TEXT("r.Lumen.HardwareRayTracing"), {
 			{ OffLabel(), 0 },
 			{ OnLabel(), 1, EGraphicsFeature::HardwareRayTracing },
 		}, EGraphicsFeature::Lumen);
-		HardwareRT->AddRelevanceCondition(TEXT("r.DynamicGlobalIlluminationMethod"), { 1 });
-		HardwareRT->AddRelevanceCondition(TEXT("r.ReflectionMethod"), { 1 });
+		HardwareRT->AddRelevanceCondition({ GIMethodIsLumen, LumenGIAllowed });
+		HardwareRT->AddRelevanceCondition({ ReflectionMethodIsLumen, LumenReflectionsAllowed });
 		Add(HardwareRT);
 	}
 }
@@ -233,6 +323,27 @@ int32 Scalability::FQualityLevels::* UScalabilityGroupOption::GetGroupField(EGra
 	}
 	checkNoEntry();
 	return &FLevels::ViewDistanceQuality;
+}
+
+const TCHAR* UScalabilityGroupOption::GetIniSectionName(EGraphicsQualityGroup Group)
+{
+	// The names Scalability.cpp applies the groups under.
+	switch (Group)
+	{
+	case EGraphicsQualityGroup::ViewDistance:		return TEXT("ViewDistanceQuality");
+	case EGraphicsQualityGroup::AntiAliasing:		return TEXT("AntiAliasingQuality");
+	case EGraphicsQualityGroup::Shadows:			return TEXT("ShadowQuality");
+	case EGraphicsQualityGroup::GlobalIllumination:	return TEXT("GlobalIlluminationQuality");
+	case EGraphicsQualityGroup::Reflections:		return TEXT("ReflectionQuality");
+	case EGraphicsQualityGroup::PostProcess:		return TEXT("PostProcessQuality");
+	case EGraphicsQualityGroup::Textures:			return TEXT("TextureQuality");
+	case EGraphicsQualityGroup::Effects:			return TEXT("EffectsQuality");
+	case EGraphicsQualityGroup::Foliage:			return TEXT("FoliageQuality");
+	case EGraphicsQualityGroup::Shading:			return TEXT("ShadingQuality");
+	case EGraphicsQualityGroup::Landscape:			return TEXT("LandscapeQuality");
+	}
+	checkNoEntry();
+	return TEXT("");
 }
 
 FText UScalabilityGroupOption::GetLevelName(int32 Level)
@@ -535,11 +646,9 @@ void UConsoleVariableOption::Setup(FName InConsoleVariable, const TArray<FGraphi
 	RequiredFeature = InRequiredFeature;
 }
 
-void UConsoleVariableOption::AddRelevanceCondition(FName InConsoleVariable, const TArray<int32>& InValues)
+void UConsoleVariableOption::AddRelevanceCondition(const TArray<FGraphicsOptionCondition>& AllOf)
 {
-	FGraphicsOptionCondition& Condition = RelevantWhenAny.AddDefaulted_GetRef();
-	Condition.ConsoleVariable = InConsoleVariable;
-	Condition.Values = InValues;
+	RelevantWhenAny.Emplace(AllOf);
 }
 
 void UConsoleVariableOption::GetAvailableChoices(TArray<const FGraphicsOptionChoice*>& OutChoices) const
@@ -568,14 +677,7 @@ bool UConsoleVariableOption::IsSupported() const
 
 bool UConsoleVariableOption::IsRelevant(const FGraphicsSettingsState& State) const
 {
-	if (RelevantWhenAny.Num() == 0)
-	{
-		return true;
-	}
-	return RelevantWhenAny.ContainsByPredicate([&State](const FGraphicsOptionCondition& Condition)
-	{
-		return Condition.Values.Contains(State.GetConsoleVariable(Condition.ConsoleVariable));
-	});
+	return FGraphicsOptionConditionGroup::IsAnyMet(RelevantWhenAny, State);
 }
 
 void UConsoleVariableOption::GetChoices(const FGraphicsSettingsState& State, TArray<int32>& OutValues, TArray<FText>& OutLabels) const
@@ -585,10 +687,12 @@ void UConsoleVariableOption::GetChoices(const FGraphicsSettingsState& State, TAr
 	for (const FGraphicsOptionChoice* Choice : Available)
 	{
 		OutValues.Add(Choice->Value);
-		OutLabels.Add(Choice->Label);
+		// A choice other settings currently cancel out (Lumen at Low GI quality) says so, but stays selectable.
+		const bool bInactive = !Choice->InactiveLabel.IsEmpty() && !FGraphicsOptionConditionGroup::IsAnyMet(Choice->ActiveWhenAny, State);
+		OutLabels.Add(bInactive ? Choice->InactiveLabel : Choice->Label);
 	}
 	// A value set elsewhere (project settings, console) that isn't one of the choices.
-	FindOrAppend(OutValues, OutLabels, State.GetConsoleVariable(ConsoleVariable), CustomLabel());
+	FindOrAppend(OutValues, OutLabels, GetEffectiveConsoleVariable(State, ConsoleVariable), CustomLabel());
 }
 
 void UConsoleVariableOption::GetChoiceLabels(const FGraphicsSettingsState& State, TArray<FText>& OutLabels) const
@@ -602,7 +706,7 @@ int32 UConsoleVariableOption::GetSelectedIndex(const FGraphicsSettingsState& Sta
 	TArray<int32> Values;
 	TArray<FText> Labels;
 	GetChoices(State, Values, Labels);
-	return FMath::Max(Values.IndexOfByKey(State.GetConsoleVariable(ConsoleVariable)), 0);
+	return FMath::Max(Values.IndexOfByKey(GetEffectiveConsoleVariable(State, ConsoleVariable)), 0);
 }
 
 void UConsoleVariableOption::SelectIndex(FGraphicsSettingsState& State, int32 Index) const
@@ -610,7 +714,7 @@ void UConsoleVariableOption::SelectIndex(FGraphicsSettingsState& State, int32 In
 	TArray<int32> Values;
 	TArray<FText> Labels;
 	GetChoices(State, Values, Labels);
-	if (Values.IsValidIndex(Index) && Values[Index] != State.GetConsoleVariable(ConsoleVariable))
+	if (Values.IsValidIndex(Index) && Values[Index] != GetEffectiveConsoleVariable(State, ConsoleVariable))
 	{
 		State.SetConsoleVariable(ConsoleVariable, Values[Index]);
 	}
