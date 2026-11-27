@@ -66,7 +66,7 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "Graphics")
 	TSubclassOf<UGraphicsSettingRowWidget> RowClass;
 
-	/** Dialog used for "Keep these settings?". Without it, display changes are kept without asking. */
+	/** Dialog used for "Keep these settings?". Required: without it, resolution and window mode changes aren't applied. */
 	UPROPERTY(EditDefaultsOnly, Category = "Graphics")
 	TSubclassOf<UConfirmationDialogWidget> ConfirmationDialogClass;
 

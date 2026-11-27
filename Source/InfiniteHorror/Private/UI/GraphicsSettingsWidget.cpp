@@ -174,19 +174,22 @@ void UGraphicsSettingsWidget::ApplyPendingChanges()
 	PreviousState.RecordLiveConsoleVariables(PendingState);
 	const bool bNeedsConfirmation = PendingState.NeedsDisplayConfirmation(PreviousState);
 
-	ApplyToGame(*Settings, PendingState);
-	AppliedState = PendingState;
-
+	// Get the "Keep these settings?" dialog before changing anything. A display mode the player can't
+	// confirm (or read) must never be kept without the timed revert, so without the dialog nothing applies.
 	UConfirmationDialogWidget* Dialog = nullptr;
 	if (bNeedsConfirmation)
 	{
 		USettingsScreenWidget* Screen = GetOwningScreen();
 		Dialog = Screen ? Cast<UConfirmationDialogWidget>(Screen->PushModal(ConfirmationDialogClass)) : nullptr;
-		if (!Dialog)
+		if (!ensureMsgf(Dialog, TEXT("%s: Cannot ask to keep the display settings (ConfirmationDialogClass unset, or the settings screen has no modal stack). Resolution and window mode changes are not applied."), *GetName()))
 		{
-			UE_LOG(LogInfiniteHorror, Warning, TEXT("%s: Could not ask to keep the display settings (ConfirmationDialogClass unset, or no modal stack); keeping them."), *GetName());
+			UE_LOG(LogInfiniteHorror, Error, TEXT("%s: Display settings not applied: no confirmation dialog."), *GetName());
+			return;
 		}
 	}
+
+	ApplyToGame(*Settings, PendingState);
+	AppliedState = PendingState;
 
 	if (Dialog)
 	{

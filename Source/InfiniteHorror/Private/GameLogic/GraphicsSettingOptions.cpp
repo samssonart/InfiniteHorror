@@ -42,8 +42,9 @@ bool UGraphicsSettingOption::IsFeatureSupported(EGraphicsFeature Feature)
 	case EGraphicsFeature::Lumen:
 		return DoesPlatformSupportLumenGI(GMaxRHIShaderPlatform);
 	case EGraphicsFeature::HardwareRayTracing:
-		// Needs ray tracing enabled in the project (so the shaders exist) and a GPU/RHI that supports it.
-		return IsRayTracingEnabled();
+		// Needs ray tracing enabled in the project (so the shaders exist), a GPU/RHI that supports it
+		// (IsRayTracingEnabled checks GRHISupportsRayTracing), and a shader platform that can run it.
+		return IsRayTracingEnabled(GMaxRHIShaderPlatform);
 	case EGraphicsFeature::ForwardShading:
 		return IsForwardShadingEnabled(GMaxRHIShaderPlatform);
 	case EGraphicsFeature::WindowedModes:
