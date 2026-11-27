@@ -13,7 +13,8 @@
  * event while registered, so a pressed key never also navigates the menu, triggers the back action
  * or reaches gameplay. Each key-down is reported through OnKeyPressed; the owner then either keeps
  * listening or calls FinishAfterRelease, which keeps swallowing input until that key is released
- * (so its key-up doesn't leak either) and then unregisters the processor.
+ * (so its key-up doesn't leak either) and then unregisters the processor. If that release is missed
+ * (the app lost focus, the mouse was let go outside the window), Tick stops waiting for it.
  */
 class FKeyCaptureInputProcessor : public IInputProcessor, public TSharedFromThis<FKeyCaptureInputProcessor>
 {
@@ -32,7 +33,7 @@ public:
 	/** Unregisters immediately. */
 	void Stop();
 
-	virtual void Tick(const float DeltaTime, FSlateApplication& SlateApp, TSharedRef<ICursor> Cursor) override {}
+	virtual void Tick(const float DeltaTime, FSlateApplication& SlateApp, TSharedRef<ICursor> Cursor) override;
 	virtual bool HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEvent& InKeyEvent) override;
 	virtual bool HandleKeyUpEvent(FSlateApplication& SlateApp, const FKeyEvent& InKeyEvent) override;
 	virtual bool HandleAnalogInputEvent(FSlateApplication& SlateApp, const FAnalogInputEvent& InAnalogInputEvent) override { return true; }
@@ -49,4 +50,10 @@ private:
 	bool bRegistered = false;
 	bool bFinishing = false;
 	FKey KeyToRelease;
+
+	/** Real time spent waiting for KeyToRelease. */
+	float FinishingSeconds = 0.0f;
+
+	/** Longest wait for a key or gamepad release; holding the key longer lets its release through. */
+	static constexpr float MaxFinishingSeconds = 3.0f;
 };

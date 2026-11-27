@@ -106,15 +106,10 @@ namespace InputRebinding
 		Args.HardwareDeviceId = Binding.HardwareDeviceId;
 		Args.NewKey = NewKey;
 
+		// An invalid NewKey leaves the action unbound. MapPlayerKey stores it as is; UnMapPlayerKey would
+		// instead reset the mapping to its default key, which may be the very key just taken from it.
 		FGameplayTagContainer FailureReason;
-		if (NewKey.IsValid())
-		{
-			Settings.MapPlayerKey(Args, FailureReason);
-		}
-		else
-		{
-			Settings.UnMapPlayerKey(Args, FailureReason);
-		}
+		Settings.MapPlayerKey(Args, FailureReason);
 
 		if (!FailureReason.IsEmpty())
 		{

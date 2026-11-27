@@ -20,6 +20,7 @@ void FKeyCaptureInputProcessor::FinishAfterRelease(const FKey& ReleasedKey)
 {
 	bFinishing = true;
 	KeyToRelease = ReleasedKey;
+	FinishingSeconds = 0.0f;
 }
 
 void FKeyCaptureInputProcessor::Stop()
@@ -31,6 +32,25 @@ void FKeyCaptureInputProcessor::Stop()
 		FSlateApplication::Get().UnregisterInputPreProcessor(AsShared());
 	}
 	bRegistered = false;
+}
+
+void FKeyCaptureInputProcessor::Tick(const float DeltaTime, FSlateApplication& SlateApp, TSharedRef<ICursor> Cursor)
+{
+	if (!bFinishing)
+	{
+		return;
+	}
+
+	// Never leave every input swallowed because a release didn't arrive:
+	// - focus moved to another app (alt-tab mid-press), so the release goes elsewhere;
+	// - a mouse button Slate no longer considers held (let go outside the window);
+	// - anything else, after a short timeout. Slate tracks pressed mouse buttons but not keys.
+	FinishingSeconds += DeltaTime;
+	const bool bMouseReleased = KeyToRelease.IsMouseButton() && !SlateApp.GetPressedMouseButtons().Contains(KeyToRelease);
+	if (!SlateApp.IsActive() || bMouseReleased || FinishingSeconds >= MaxFinishingSeconds)
+	{
+		Stop();
+	}
 }
 
 bool FKeyCaptureInputProcessor::HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEvent& InKeyEvent)
