@@ -62,6 +62,12 @@ public:
 
 	virtual void ApplyNonResolutionSettings() override;
 
+	/**
+	 * @brief On first launch on a machine, runs UE's hardware benchmark and applies the quality levels it picks.
+	 * @return True if the benchmark ran.
+	 */
+	bool RunFirstLaunchBenchmark();
+
 protected:
 	UPROPERTY(config, EditAnywhere, BlueprintReadWrite, Category = "Difficulty")
 	EDifficulty GameDifficulty;

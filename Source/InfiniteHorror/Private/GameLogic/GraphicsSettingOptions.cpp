@@ -198,12 +198,18 @@ void UGraphicsSettingOption::CreateDefaultOptions(UObject* Outer, TArray<TObject
 		Lumen.ActiveWhenAny.Emplace(TArray<FGraphicsOptionCondition>{ LumenGIAllowed });
 		Lumen.InactiveLabel = LOCTEXT("GILumenInactive", "Lumen (off at this GI quality)");
 
+		// Screen-space GI is switched off (r.SSGI.Quality=0) by the Effects Low preset, not the GI one
+		// (SupportScreenSpaceDiffuseIndirect). It's also deprecated as of 5.8.
+		FGraphicsOptionChoice ScreenSpace(LOCTEXT("GIScreenSpace", "Screen Space"), 2);
+		ScreenSpace.ActiveWhenAny.Emplace(TArray<FGraphicsOptionCondition>{ { TEXT("r.SSGI.Quality"), { 1, 2, 3, 4 } } });
+		ScreenSpace.InactiveLabel = LOCTEXT("GIScreenSpaceInactive", "Screen Space (off at this effects quality)");
+
 		UConsoleVariableOption* GIMethod = NewObject<UConsoleVariableOption>(Outer);
 		GIMethod->SetDisplayName(LOCTEXT("GIMethod", "Global Illumination Method"));
 		GIMethod->Setup(TEXT("r.DynamicGlobalIlluminationMethod"), {
 			{ LOCTEXT("GINone", "None"), 0 },
 			Lumen,
-			{ LOCTEXT("GIScreenSpace", "Screen Space"), 2 },
+			ScreenSpace,
 		});
 		Add(GIMethod);
 	}

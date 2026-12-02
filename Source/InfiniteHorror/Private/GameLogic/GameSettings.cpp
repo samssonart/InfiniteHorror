@@ -6,6 +6,7 @@
 #include "Engine/Engine.h"
 #include "ComponentRecreateRenderStateContext.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/App.h"
 
 UGameSettings::UGameSettings(const FObjectInitializer& ObjectInitializer)
 {
@@ -49,6 +50,25 @@ void UGameSettings::InitializeSettings()
 }
 
 
+
+bool UGameSettings::RunFirstLaunchBenchmark()
+{
+	// The result is saved with the settings, and reset to -1 when they are (SetToDefaults, or a settings
+	// version bump), so this runs once per machine.
+	if (GetLastGPUBenchmarkResult() >= 0.0f || GIsEditor || IsRunningDedicatedServer() || FApp::IsUnattended())
+	{
+		return false;
+	}
+
+	UE_LOG(LogInfiniteHorror, Log, TEXT("First launch: running the hardware benchmark to pick the graphics quality."));
+	RunHardwareBenchmark();
+	// Applies the levels and saves them, so the next launch skips this.
+	ApplyHardwareBenchmarkResults();
+
+	UE_LOG(LogInfiniteHorror, Log, TEXT("Benchmark: CPU %.1f, GPU %.1f -> overall quality %d (-1 means mixed)."),
+		GetLastCPUBenchmarkResult(), GetLastGPUBenchmarkResult(), ScalabilityQuality.GetSingleQualityLevel());
+	return true;
+}
 
 void UGameSettings::ApplySettingsWithoutSaving()
 {
