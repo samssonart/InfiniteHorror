@@ -139,6 +139,16 @@ void UGraphicsSettingOption::CreateDefaultOptions(UObject* Outer, TArray<TObject
 			OutOptions.Add(Option);
 		}
 	};
+	
+	// Quality: the overall preset, then every scalability group the engine defines.
+	Add(NewObject<UOverallQualityOption>(Outer));
+	const UEnum* GroupEnum = StaticEnum<EGraphicsQualityGroup>();
+	for (int32 EnumIndex = 0; EnumIndex < GroupEnum->NumEnums() - 1; ++EnumIndex)
+	{
+		UScalabilityGroupOption* GroupOption = NewObject<UScalabilityGroupOption>(Outer);
+		GroupOption->SetGroup(static_cast<EGraphicsQualityGroup>(GroupEnum->GetValueByIndex(EnumIndex)));
+		Add(GroupOption);
+	}
 
 	// Display.
 	Add(NewObject<UWindowModeOption>(Outer));
@@ -169,17 +179,7 @@ void UGraphicsSettingOption::CreateDefaultOptions(UObject* Outer, TArray<TObject
 		DynamicResolution->SetToggle(EGraphicsToggle::DynamicResolution);
 		Add(DynamicResolution);
 	}
-
-	// Quality: the overall preset, then every scalability group the engine defines.
-	Add(NewObject<UOverallQualityOption>(Outer));
-	const UEnum* GroupEnum = StaticEnum<EGraphicsQualityGroup>();
-	for (int32 EnumIndex = 0; EnumIndex < GroupEnum->NumEnums() - 1; ++EnumIndex)
-	{
-		UScalabilityGroupOption* GroupOption = NewObject<UScalabilityGroupOption>(Outer);
-		GroupOption->SetGroup(static_cast<EGraphicsQualityGroup>(GroupEnum->GetValueByIndex(EnumIndex)));
-		Add(GroupOption);
-	}
-
+	
 	// Lighting method hard switches. The GI and Reflections groups above already turn Lumen off at
 	// Low (and Medium for reflections) through the scalability presets; these pick the method outright.
 	// What actually renders follows the renderer's rules (ShouldRenderLumenDiffuseGI/Reflections):
