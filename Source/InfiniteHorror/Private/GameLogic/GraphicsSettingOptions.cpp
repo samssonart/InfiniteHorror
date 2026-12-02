@@ -12,6 +12,7 @@
 #include "CoreGlobals.h"
 #include "Algo/AllOf.h"
 #include "Algo/AnyOf.h"
+#include "GameLogic/FogQuality.h"
 
 #define LOCTEXT_NAMESPACE "GraphicsSettings"
 
@@ -148,6 +149,18 @@ void UGraphicsSettingOption::CreateDefaultOptions(UObject* Outer, TArray<TObject
 		UScalabilityGroupOption* GroupOption = NewObject<UScalabilityGroupOption>(Outer);
 		GroupOption->SetGroup(static_cast<EGraphicsQualityGroup>(GroupEnum->GetValueByIndex(EnumIndex)));
 		Add(GroupOption);
+	}
+	{
+		// Game setting rather than a scalability group (FogQuality.h). Follows the shadow level until picked.
+		UConsoleVariableOption* Fog = NewObject<UConsoleVariableOption>(Outer);
+		Fog->SetDisplayName(LOCTEXT("FogQuality", "Fog"));
+		Fog->Setup(FogQuality::ConsoleVariableName, {
+			{ UScalabilityGroupOption::GetLevelName(FogQuality::Low), FogQuality::Low },
+			{ UScalabilityGroupOption::GetLevelName(FogQuality::Medium), FogQuality::Medium },
+			{ UScalabilityGroupOption::GetLevelName(FogQuality::High), FogQuality::High },
+			{ UScalabilityGroupOption::GetLevelName(FogQuality::Epic), FogQuality::Epic },
+		});
+		Add(Fog);
 	}
 
 	// Display.
